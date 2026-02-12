@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MRC Inspector - Photos</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container {
+            max-width: 800px; margin: 0 auto; background: white;
+            border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+            color: white; padding: 30px; text-align: center;
+            border-radius: 16px 16px 0 0;
+        }
+        .header h1 { font-size: 2rem; margin-bottom: 8px; font-weight: 700; }
+        .content { padding: 30px; }
+        .unit-info {
+            background: #f9fafb; padding: 20px; border-radius: 12px;
+            margin-bottom: 25px; border: 2px solid #e5e7eb;
+        }
+        .unit-info-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;
+        }
+        .form-group { margin-bottom: 0; }
+        label {
+            display: block; font-weight: 600; color: #374151;
+            margin-bottom: 6px; font-size: 0.9rem;
+        }
+        input, select, textarea {
+            width: 100%; padding: 10px; border: 2px solid #e5e7eb;
+            border-radius: 8px; font-size: 1rem;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .input-section {
+            background: #eff6ff; padding: 20px; border-radius: 12px;
+            margin-bottom: 25px; border: 2px solid #3b82f6;
+        }
+        .input-label {
+            font-weight: 600; color: #1e3a8a;
+            margin-bottom: 12px; font-size: 1.1rem;
+        }
+        .input-box {
+            position: relative;
+        }
+        #searchInput {
+            font-size: 1.1rem; padding: 14px;
+            border: 3px solid #3b82f6;
+        }
+        .suggestions {
+            position: absolute; top: 100%; left: 0; right: 0;
+            background: white; border: 2px solid #3b82f6;
+            border-top: none; border-radius: 0 0 8px 8px;
+            max-height: 300px; overflow-y: auto;
+            display: none; z-index: 1000;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .suggestions.active { display: block; }
+        .suggestion-item {
+            padding: 12px 14px; cursor: pointer;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex; justify-content: space-between;
+            align-items: center;
+        }
+        .suggestion-item:hover {
+            background: #eff6ff;
+        }
+        .suggestion-item:last-child { border-bottom: none; }
+        .suggestion-name { font-weight: 500; color: #1e3a8a; }
+        .suggestion-price { font-weight: 700; color: #059669; }
+        
+        /* PHOTO SECTION */
+        .photo-section {
+            background: #fef3c7; padding: 20px; border-radius: 12px;
+            margin-bottom: 25px; border: 2px solid #f59e0b;
+        }
+        .photo-upload-area {
+            border: 3px dashed #f59e0b; border-radius: 12px;
+            padding: 30px; text-align: center;
+            cursor: pointer; transition: all 0.2s;
+            background: white;
+        }
+        .photo-upload-area:hover {
+            background: #fffbeb; border-color: #d97706;
+        }
+        .photo-upload-area.dragover {
+            background: #fef3c7; border-color: #d97706;
+            transform: scale(1.02);
+        }
+        .upload-icon { font-size: 3rem; margin-bottom: 10px; }
+        .upload-text {
+            font-weight: 600; color: #92400e;
+            font-size: 1.1rem; margin-bottom: 5px;
+        }
+        .upload-subtext { color: #78350f; font-size: 0.9rem; }
+        .photo-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px; margin-top: 15px;
+        }
+        .photo-item {
+            position: relative; border-radius: 8px;
+            overflow: hidden; aspect-ratio: 1;
+            border: 2px solid #e5e7eb;
+        }
+        .photo-item img {
+            width: 100%; height: 100%; object-fit: cover;
+        }
+        .photo-remove {
+            position: absolute; top: 5px; right: 5px;
+            background: #ef4444; color: white;
+            border: none; border-radius: 50%;
+            width: 28px; height: 28px;
+            cursor: pointer; font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .photo-remove:hover { background: #dc2626; }
+        .photo-count {
+            background: #f59e0b; color: white;
+            padding: 6px 12px; border-radius: 20px;
+            font-weight: 600; font-size: 0.85rem;
+            display: inline-block; margin-top: 10px;
+        }
+        
+        .voice-btn, .camera-btn {
+            margin-top: 10px; margin-right: 10px;
+            padding: 12px 24px;
+            background: #fbbf24; color: #1e3a8a;
+            border: none; border-radius: 8px;
+            font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .voice-btn:hover, .camera-btn:hover { background: #f59e0b; }
+        .voice-btn.recording {
+            background: #ef4444; color: white;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .qty-selector {
+            margin-top: 15px; padding: 15px;
+            background: white; border: 2px solid #3b82f6;
+            border-radius: 8px;
+        }
+        .qty-selector-title {
+            font-weight: 600; color: #1e3a8a;
+            margin-bottom: 10px;
+        }
+        .qty-buttons {
+            display: flex; gap: 8px; flex-wrap: wrap;
+        }
+        .qty-btn {
+            padding: 10px 20px; background: #eff6ff;
+            border: 2px solid #3b82f6; border-radius: 6px;
+            cursor: pointer; font-weight: 600;
+            color: #1e3a8a;
+        }
+        .qty-btn:hover { background: #3b82f6; color: white; }
+        .estimate-list {
+            margin-top: 25px;
+        }
+        .estimate-title {
+            font-size: 1.2rem; font-weight: 700;
+            color: #1e3a8a; margin-bottom: 15px;
+            padding-bottom: 10px; border-bottom: 2px solid #e5e7eb;
+        }
+        .estimate-item {
+            background: #f9fafb; padding: 14px;
+            border-radius: 8px; margin-bottom: 10px;
+            border-left: 4px solid #3b82f6;
+            display: flex; justify-content: space-between;
+            align-items: start;
+        }
+        .item-info { flex: 1; }
+        .item-name { font-weight: 600; color: #1e3a8a; margin-bottom: 4px; }
+        .item-details { color: #6b7280; font-size: 0.85rem; }
+        .item-price { font-weight: 700; color: #059669; font-size: 1.1rem; }
+        .item-remove {
+            background: #ef4444; color: white;
+            border: none; padding: 4px 10px;
+            border-radius: 4px; cursor: pointer;
+            font-size: 0.8rem; margin-left: 10px;
+        }
+        .total-box {
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+            color: white; padding: 20px; border-radius: 12px;
+            margin-top: 20px; text-align: center;
+        }
+        .total-box .label { font-size: 1rem; margin-bottom: 8px; }
+        .total-box .amount { font-size: 2.5rem; font-weight: 700; }
+        .action-btn {
+            width: 100%; padding: 16px; margin-top: 15px;
+            background: #10b981; color: white;
+            border: none; border-radius: 8px;
+            font-size: 1.1rem; font-weight: 600;
+            cursor: pointer;
+        }
+        .action-btn:hover { background: #059669; }
+        .action-btn-secondary {
+            background: #6366f1;
+        }
+        .action-btn-secondary:hover { background: #4f46e5; }
+        .helper-text {
+            color: #6b7280; font-size: 0.85rem;
+            margin-top: 8px; font-style: italic;
+        }
+        .empty-state {
+            text-align: center; padding: 40px;
+            color: #9ca3af;
+        }
+        #fileInput, #cameraInput { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📸 MRC AI Inspector</h1>
+            <p>Smart Autocomplete • Photos • Voice</p>
+        </div>
+
+        <div class="content">
+            <!-- Unit Info -->
+            <div class="unit-info">
+                <div class="unit-info-grid">
+                    <div class="form-group">
+                        <label>Property</label>
+                        <input type="text" id="propertyName" placeholder="Property name">
+                    </div>
+                    <div class="form-group">
+                        <label>Unit #</label>
+                        <input type="text" id="unitNumber" placeholder="204B">
+                    </div>
+                    <div class="form-group">
+                        <label>Bedrooms</label>
+                        <select id="bedrooms">
+                            <option value="1">1 BD</option>
+                            <option value="2" selected>2 BD</option>
+                            <option value="3">3 BD</option>
+                            <option value="4">4 BD</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>Square Footage</label>
+                    <input type="number" id="sqft" placeholder="850" value="850">
+                </div>
+            </div>
+
+            <!-- Photo Section -->
+            <div class="photo-section">
+                <div class="input-label">📸 Add Photos</div>
+                <div class="photo-upload-area" id="photoUploadArea" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Tap to Add Photos</div>
+                    <div class="upload-subtext">Or drag & drop photos here</div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" multiple onchange="handleFiles(this.files)">
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handleFiles(this.files)">
+                
+                <div style="margin-top: 15px;">
+                    <button class="camera-btn" onclick="document.getElementById('cameraInput').click()">
+                        📸 Take Photo
+                    </button>
+                    <span class="photo-count" id="photoCount">0 photos</span>
+                </div>
+                
+                <div class="photo-grid" id="photoGrid"></div>
+            </div>
+
+            <!-- Smart Input -->
+            <div class="input-section">
+                <div class="input-label">💬 What needs to be done?</div>
+                <div class="input-box">
+                    <input type="text" 
+                           id="searchInput" 
+                           placeholder="Type: carpet, drywall, paint, housekeeping..."
+                           autocomplete="off">
+                    <div class="suggestions" id="suggestions"></div>
+                </div>
+                <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()">
+                    <span id="voiceIcon">🎤</span>
+                    <span id="voiceText">Voice Input</span>
+                </button>
+                <div class="helper-text">
+                    💡 Examples: "2 bedroom carpet", "medium drywall", "paint kitchen cabinets"
+                </div>
+            </div>
+
+            <!-- Quantity Selector -->
+            <div class="qty-selector" id="qtySelector" style="display: none;">
+                <div class="qty-selector-title">How many?</div>
+                <div class="qty-buttons">
+                    <button class="qty-btn" onclick="selectQty(1)">1</button>
+                    <button class="qty-btn" onclick="selectQty(2)">2</button>
+                    <button class="qty-btn" onclick="selectQty(3)">3</button>
+                    <button class="qty-btn" onclick="selectQty(4)">4</button>
+                    <button class="qty-btn" onclick="selectQty(5)">5</button>
+                    <button class="qty-btn" onclick="showCustomQty()">Other</button>
+                </div>
+            </div>
+
+            <!-- Estimate List -->
+            <div class="estimate-list">
+                <div class="estimate-title">📋 Current Estimate</div>
+                <div id="estimateItems">
+                    <div class="empty-state">
+                        Start typing to add services...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total -->
+            <div class="total-box">
+                <div class="label">TOTAL ESTIMATE</div>
+                <div class="amount" id="totalAmount">$0.00</div>
+            </div>
+
+            <!-- Actions -->
+            <button class="action-btn" onclick="downloadAll()">
+                📦 Download Estimate + Photos
+            </button>
+            <button class="action-btn action-btn-secondary" onclick="copyEstimate()">
+                📋 Copy Estimate Text
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const CATALOG = [{"name": "Acid Wash", "keywords": "acid wash, wash", "trade": "Resurfacing - Labor", "unit": "Each", "price": 62.5}, {"name": "Carpet Cleaning - 1 BD", "keywords": "carpet 1 bed, carpet 1br, carpet 1 bedroom, 1 bed carpet, 1br carpet, 1 bedroom carpet", "trade": "Carpet Cleaning - Labor", "unit": "Each", "price": 110.0}, {"name": "Carpet Cleaning - 2 BD", "keywords": "carpet 2 bed, carpet 2br, carpet 2 bedroom, 2 bed carpet, 2br carpet, 2 bedroom carpet", "trade": "Carpet Cleaning - Labor", "unit": "Each", "price": 125.0}, {"name": "Carpet Cleaning - 3 BD", "keywords": "carpet 3 bed, carpet 3br, carpet 3 bedroom, 3 bed carpet, 3br carpet, 3 bedroom carpet", "trade": "Carpet Cleaning - Labor", "unit": "Each", "price": 135.0}, {"name": "Carpet Cleaning - 4 BD", "keywords": "carpet 4 bed, carpet 4br, carpet 4 bedroom, 4 bed carpet, 4br carpet, 4 bedroom carpet", "trade": "Carpet Cleaning - Labor", "unit": "Each", "price": 250.0}, {"name": "Carpet Cleaning Pet/Odor Enzyme Treatment", "keywords": "pet odor, enzyme, pet treatment, pet smell, carpet pet, carpet odor", "trade": "Carpet Cleaning - Labor", "unit": "Each", "price": 93.75}, {"name": "Clean + Paint AC Return Vent", "keywords": "clean paint ac return vent", "trade": "Painting - Labor", "unit": "Each", "price": 56.25}, {"name": "Cut out for kitchen sink", "keywords": "Cut out for kitchen sink", "trade": "Carpentry - Labor", "unit": "Each", "price": 81.25}, {"name": "Dispose of Appliance", "keywords": "Dispose of Appliance", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 187.5}, {"name": "Door and Door Trim Sanding/Stripping", "keywords": "Door and Door Trim Sanding/Stripping", "trade": "Painting - Labor", "unit": "Each", "price": 56.25}, {"name": "Drywall Repair - Extra Large", "keywords": "extra large drywall, xl drywall, 6x6, 4x4 to 6x6", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 312.5}, {"name": "Drywall Repair - Large", "keywords": "large drywall, 2x2 to 4x4, large hole", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 187.5}, {"name": "Drywall Repair - Medium", "keywords": "medium drywall, 1x1 to 2x2, medium hole", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 93.75}, {"name": "Drywall Repair - Minor", "keywords": "minor drywall, small drywall, small hole, minor hole", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 62.5}, {"name": "Excessive Nail Holes", "keywords": "excessive nail holes", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 37.5}, {"name": "Excessive Paint Removal", "keywords": "excessive paint removal", "trade": "Other", "unit": "Each", "price": 31.25}, {"name": "Extra Small Texture Repair - Up to 1'X1'", "keywords": "extra small texture repair up to 1'x1'", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 25.0}, {"name": "Firestop Installation", "keywords": "firestop installation", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 30.0}, {"name": "Firestops", "keywords": "Firestops", "trade": "Miscellaneous - Materials", "unit": "Each", "price": 23.0}, {"name": "Full Kilz - Walls, Trim & Doors", "keywords": "kilz walls trim doors, kilz entire unit, kilz whole apartment, full kilz prime", "trade": "Painting - Labor", "unit": "Square Feet", "price": 0.3749999999999999}, {"name": "Full Kilz Coat - Bathroom Cabinets", "keywords": "kilz bathroom cabinets, bathroom cabinet kilz, kilz prime bathroom cabinet", "trade": "Painting - Labor", "unit": "Each", "price": 93.75}, {"name": "Full Kilz Coat - Kitchen Cabinets", "keywords": "kilz kitchen cabinets, kitchen cabinet kilz, kilz prime kitchen cabinet", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "Full Paint - Bathroom Cabinets", "keywords": "paint bathroom cabinets, bathroom cabinet paint, full paint bathroom cabinet", "trade": "Painting - Labor", "unit": "Each", "price": 93.75}, {"name": "Full Paint - Kitchen Cabinets", "keywords": "paint kitchen cabinets, kitchen cabinet paint, full paint kitchen cabinet", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "Full Paint - Walls, Trim & Doors", "keywords": "full paint walls trim doors, paint entire unit, paint whole apartment, complete paint", "trade": "Painting - Labor", "unit": "Square Feet", "price": 0.3}, {"name": "Growth Treatment & Kilz/Spot - 5 or More Areas", "keywords": "growth treatment multiple spots, kilz 5 spots, mold treatment multiple areas", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "Growth Treatment & Kilz/Spot - Single Spot", "keywords": "growth treatment single spot, kilz single spot, mold treatment one spot", "trade": "Painting - Labor", "unit": "Each", "price": 37.5}, {"name": "High Ceiling Upcharge (1100-1250 sqft)", "keywords": "high ceiling upcharge (1100-1250 sqft)", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "High Ceiling Upcharge (1250-1500 sqft)", "keywords": "high ceiling upcharge (1250-1500 sqft)", "trade": "Painting - Labor", "unit": "Each", "price": 156.25}, {"name": "High Ceiling Upcharge (Units up to 1100 sqft)", "keywords": "high ceiling upcharge (units up to 1100 sqft)", "trade": "Painting - Labor", "unit": "Each", "price": 93.75}, {"name": "Housekeeping - 1 BD", "keywords": "housekeeping 1 bed, clean 1 bed, 1 bedroom housekeeping, 1br housekeeping", "trade": "Housekeeping - Labor", "unit": "Each", "price": 125.0}, {"name": "Housekeeping - 2 BD", "keywords": "housekeeping 2 bed, clean 2 bed, 2 bedroom housekeeping, 2br housekeeping", "trade": "Housekeeping - Labor", "unit": "Each", "price": 145.0}, {"name": "Housekeeping - 3 BD", "keywords": "housekeeping 3 bed, clean 3 bed, 3 bedroom housekeeping, 3br housekeeping", "trade": "Housekeeping - Labor", "unit": "Each", "price": 155.0}, {"name": "Housekeeping - Deep Clean Upcharge", "keywords": "deep clean, heavy clean, extra clean", "trade": "Housekeeping - Labor", "unit": "Each", "price": 60.0}, {"name": "Housekeeping - Heavy Deep Clean Upcharge", "keywords": "deep clean, heavy clean, extra clean", "trade": "Housekeeping - Labor", "unit": "Each", "price": 93.75}, {"name": "Housekeeping - Home/Condo (1200-1500 sqft)", "keywords": "home housekeeping, condo housekeeping, house housekeeping, 1200 sqft, 1500 sqft", "trade": "Housekeeping - Labor", "unit": "Each", "price": 175.0}, {"name": "Housekeeping - Home/Condo (1500-1750 sqft)", "keywords": "home housekeeping, condo housekeeping, house housekeeping, 1500 sqft, 1750 sqft", "trade": "Housekeeping - Labor", "unit": "Each", "price": 212.5}, {"name": "Housekeeping - Home/Condo (1750-2000 sqft)", "keywords": "home housekeeping, condo housekeeping, house housekeeping, 1750 sqft, 2000 sqft", "trade": "Housekeeping - Labor", "unit": "Each", "price": 225.0}, {"name": "Housekeeping - Home/Condo (4000-4500 sqft)", "keywords": "home housekeeping, condo housekeeping, house housekeeping, 4000 sqft, 4500 sqft", "trade": "Housekeeping - Labor", "unit": "Each", "price": 500.0}, {"name": "Housekeeping - Touch Up Clean", "keywords": "touch up clean, touch up, light clean", "trade": "Housekeeping - Labor", "unit": "Each", "price": 60.0}, {"name": "Housekeeping - Trash Out Assistance", "keywords": "trash out, trash removal, haul trash", "trade": "Housekeeping - Labor", "unit": "Each", "price": 75.0}, {"name": "Install Baseboard", "keywords": "install baseboard, baseboard install, new baseboard", "trade": "Carpentry - Labor", "unit": "Linear Feet", "price": 5.0}, {"name": "Install Bifold Laundry Doors", "keywords": "install bifold, bifold door install, bifold laundry door", "trade": "Carpentry - Labor", "unit": "Each", "price": 137.5}, {"name": "Install Cabinet Door", "keywords": "install cabinet door", "trade": "Carpentry - Labor", "unit": "Each", "price": 56.25}, {"name": "Install Deadbolt on Front Door", "keywords": "install deadbolt, deadbolt install, new deadbolt", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install Door Knob", "keywords": "install door knob, door knob install, door handle install", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Install Drawer/Cabinet Pulls", "keywords": "install cabinet pull, install drawer pull, cabinet hardware install, pull install", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 6.25}, {"name": "Install Drip Pans", "keywords": "install drip pans", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Install Exterior Front Door - Prehung", "keywords": "install exterior front door prehung", "trade": "Carpentry - Labor", "unit": "Each", "price": 350.0}, {"name": "Install Exterior Storage Room Door", "keywords": "install exterior storage room door", "trade": "Carpentry - Labor", "unit": "Each", "price": 106.25}, {"name": "Install Fitter White Glass Mushroom Dome - Globe", "keywords": "install fitter white glass mushroom dome globe", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Install Garbage Disposal", "keywords": "install garbage disposal", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 50.0}, {"name": "Install Interior Door", "keywords": "install interior door", "trade": "Carpentry - Labor", "unit": "Each", "price": 68.75}, {"name": "Install Kitchen Faucet Sprayer Weight", "keywords": "install kitchen faucet sprayer weight", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 6.25}, {"name": "Install Medicine Cabinet", "keywords": "install medicine cabinet", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 56.25}, {"name": "Install Mirror", "keywords": "install mirror", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 56.25}, {"name": "Install New Blind - Patio", "keywords": "install new blind patio", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 37.5}, {"name": "Install New Blind - Window", "keywords": "install window blind, window blind install, new window blind", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install New Thermostat", "keywords": "install new thermostat", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install Oven Hood", "keywords": "install oven hood", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 125.0}, {"name": "Install Prehung Interior Door - Standard 32X80 size", "keywords": "install prehung interior door standard 32x80 size", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 156.25}, {"name": "Install Shoe Moulding/Quarter Round", "keywords": "Install Shoe Moulding/Quarter Round", "trade": "Carpentry - Labor", "unit": "Linear Feet", "price": 2.5}, {"name": "Install Shower Curtain Rod", "keywords": "Install Shower Curtain Rod", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install Shower Curtain Rod", "keywords": "Install Shower Curtain Rod", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install Shower Head", "keywords": "Install Shower Head", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Install Smoke Detector", "keywords": "install smoke detector, smoke detector install, smoke alarm install", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 20.0}, {"name": "Install Toilet Seat", "keywords": "install toilet seat, toilet seat install, new toilet seat", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Install, Wall Cabinets, - Bathroom Over The Toilet", "keywords": "install, wall cabinets, bathroom over the toilet", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 62.5}, {"name": "Interior Caulking", "keywords": "interior caulking", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 50.0}, {"name": "Interior Door Damage Repair", "keywords": "interior door damage repair", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 32.5}, {"name": "Laminate Countertop", "keywords": "laminate countertop", "trade": "Miscellaneous - Labor", "unit": "Linear Feet", "price": 25.0}, {"name": "Large Texture Repair - Full Wall or Ceiling", "keywords": "large texture repair full wall or ceiling", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 156.25}, {"name": "Major DAP Caulking", "keywords": "major dap caulking", "trade": "Make Ready - Labor", "unit": "Each", "price": 62.5}, {"name": "Make Ready Punch List - 1 BD", "keywords": "make ready 1 bed, punch list 1 bed, make ready 1 bedroom, punch list 1 bedroom", "trade": "Make Ready - Labor", "unit": "Each", "price": 250.0}, {"name": "Make Ready Punch List - 2 BD", "keywords": "make ready 2 bed, punch list 2 bed, make ready 2 bedroom, punch list 2 bedroom", "trade": "Make Ready - Labor", "unit": "Each", "price": 275.0}, {"name": "Make Ready Punch List - 3 BD", "keywords": "make ready 3 bed, punch list 3 bed, make ready 3 bedroom, punch list 3 bedroom", "trade": "Make Ready - Labor", "unit": "Each", "price": 300.0}, {"name": "Make Ready Punch List - 4 BD", "keywords": "make ready 4 bed, punch list 4 bed, make ready 4 bedroom, punch list 4 bedroom", "trade": "Make Ready - Labor", "unit": "Each", "price": 350.0}, {"name": "Medium Texture Repair - 4x4' - 8'x8'", "keywords": "medium texture repair 4x4' 8'x8'", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 93.75}, {"name": "Paint - All Ceilings - 1 BD", "keywords": "paint all ceilings 1 bd", "trade": "Painting - Labor", "unit": "Each", "price": 168.75}, {"name": "Paint - All Ceilings - 2 BD", "keywords": "paint all ceilings 2 bd", "trade": "Painting - Labor", "unit": "Each", "price": 243.75}, {"name": "Paint - All Ceilings - 3 BD", "keywords": "paint all ceilings 3 bd", "trade": "Painting - Labor", "unit": "Each", "price": 281.25}, {"name": "Paint - Color Change", "keywords": "paint color change", "trade": "Painting - Labor", "unit": "Square Feet", "price": 0.3}, {"name": "Paint - Single Ceiling", "keywords": "paint single ceiling", "trade": "Painting - Labor", "unit": "Each", "price": 37.5}, {"name": "Paint - Single Room - Walls, Trim & Doors", "keywords": "paint single room, one room paint, paint one room walls trim doors", "trade": "Painting - Labor", "unit": "Each", "price": 62.5}, {"name": "Paint AC Access Panel", "keywords": "paint ac access panel", "trade": "Painting - Labor", "unit": "Each", "price": 25.0}, {"name": "Paint AC Vents/Registers", "keywords": "paint ac vents or registers", "trade": "Painting - Labor", "unit": "Each", "price": 31.25}, {"name": "Paint Crown Molding", "keywords": "paint crown molding", "trade": "Painting - Labor", "unit": "Each", "price": 56.25}, {"name": "Paint Doors - 1 BD", "keywords": "paint doors 1 bed, paint all doors 1 bedroom, 1br door paint", "trade": "Painting - Labor", "unit": "Each", "price": 175.0}, {"name": "Paint Doors - 2 BD", "keywords": "paint doors 2 bed, paint all doors 2 bedroom, 2br door paint", "trade": "Painting - Labor", "unit": "Each", "price": 275.0}, {"name": "Paint Doors - 3 BD", "keywords": "paint doors 3 bed, paint all doors 3 bedroom, 3br door paint", "trade": "Painting - Labor", "unit": "Each", "price": 312.5}, {"name": "Paint Exterior Front Door", "keywords": "Paint Exterior Front Door", "trade": "Painting - Labor", "unit": "Each", "price": 56.25}, {"name": "Paint Exterior Front Door Trim", "keywords": "paint exterior front door trim", "trade": "Painting - Labor", "unit": "Each", "price": 31.25}, {"name": "Paint Fireplace Hearth", "keywords": "paint fireplace hearth", "trade": "Painting - Labor", "unit": "Each", "price": 81.25}, {"name": "Paint Prep - Feces/Stain/Excessive Debris Removal", "keywords": "Paint Prep - Feces/Stain/Excessive Debris Removal", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "Paint Prep - Sanding", "keywords": "Paint Prep - Sanding", "trade": "Painting - Labor", "unit": "Each", "price": 125.0}, {"name": "Paint Single Interior Door", "keywords": "Paint Single Interior Door", "trade": "Painting - Labor", "unit": "Each", "price": 37.5}, {"name": "Paint Stair Railing (Interior Stairs)", "keywords": "Paint Stair Railing (Interior Stairs)", "trade": "Painting - Labor", "unit": "Each", "price": 68.75}, {"name": "Paint Trim Only", "keywords": "paint trim only", "trade": "Painting - Labor", "unit": "Linear Feet", "price": 2.5}, {"name": "Pet Seal - Subfloor Sealant", "keywords": "Pet Seal - Subfloor Sealant", "trade": "Other", "unit": "Each", "price": 83.33333333333333}, {"name": "Pet Treatment - Subfloor - 1 BD", "keywords": "Pet Treatment - Subfloor - 1 BD", "trade": "Other", "unit": "Each", "price": 66.66666666666667}, {"name": "Pet Treatment - Subfloor - 2 BD", "keywords": "Pet Treatment - Subfloor - 2 BD", "trade": "Other", "unit": "Each", "price": 100.0}, {"name": "Pet Treatment - Subfloor - 3 BD", "keywords": "Pet Treatment - Subfloor - 3 BD", "trade": "Other", "unit": "Each", "price": 133.3333333333333}, {"name": "Pet Treatment - Subfloor Treatment", "keywords": "Pet Treatment - Subfloor Treatment", "trade": "Other", "unit": "Each", "price": 33.33333333333333}, {"name": "Reattach Exhaust Vent", "keywords": "Reattach Exhaust Vent", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Rebuild Bathroom Vanity", "keywords": "Rebuild Bathroom Vanity", "trade": "Carpentry - Labor", "unit": "Each", "price": 187.5}, {"name": "Rebuild Cabinet", "keywords": "Rebuild Cabinet", "trade": "Carpentry - Labor", "unit": "Each", "price": 312.5}, {"name": "Reglue Finger Holds on Cabinets", "keywords": "Reglue Finger Holds on Cabinets", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 6.25}, {"name": "Rehang Closet Rod", "keywords": "Rehang Closet Rod", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 15.0}, {"name": "Reinstall Closet Shelf", "keywords": "reinstall closet shelf", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 31.25}, {"name": "Remove TV Rack", "keywords": "Remove TV Rack", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 12.5}, {"name": "Remove TV Rack - ATX", "keywords": "Remove TV Rack - ATX", "trade": "Other", "unit": "Each", "price": 12.5}, {"name": "Repair Attic Access", "keywords": "Repair Attic Access", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Repair Blind - Patio", "keywords": "Repair Blind - Patio", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 18.75}, {"name": "Repair Cabinet", "keywords": "Repair Cabinet", "trade": "Carpentry - Labor", "unit": "Each", "price": 62.5}, {"name": "Repair Ceiling Fan", "keywords": "Repair Ceiling Fan", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 50.0}, {"name": "Repair Drawer", "keywords": "Repair Drawer", "trade": "Carpentry - Labor", "unit": "Each", "price": 43.75}, {"name": "Repair Kick Plate", "keywords": "Repair Kick Plate", "trade": "Carpentry - Labor", "unit": "Linear Feet", "price": 7.5}, {"name": "Repair Wall Corner", "keywords": "Repair Wall Corner", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 31.25}, {"name": "Repair Window Sill", "keywords": "Repair Window Sill", "trade": "Carpentry - Labor", "unit": "Each", "price": 75.0}, {"name": "Repair/Replace Bathroom Exhaust Fan", "keywords": "replace bathroom fan, bathroom exhaust fan replace, bathroom vent fan", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 50.0}, {"name": "Replace All AC Vents", "keywords": "replace all ac vents", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 40.0}, {"name": "Replace Angle Stop", "keywords": "replace angle stop", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 56.25}, {"name": "Replace Bathroom Faucet & Knobs", "keywords": "replace bathroom faucet and knobs", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 43.75}, {"name": "Replace Bottom of Cabinetry", "keywords": "replace bottom of cabinetry", "trade": "Carpentry - Labor", "unit": "Each", "price": 93.75}, {"name": "Replace Cabinet/Drawer Hinge/Hardware", "keywords": "replace cabinet or drawer hinge or hardware", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 6.25}, {"name": "Replace Ceiling Fan", "keywords": "replace ceiling fan, ceiling fan replacement", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 80.0}, {"name": "Replace Ceiling Fan Light Globe(s)", "keywords": "replace ceiling fan, ceiling fan replacement", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 12.5}, {"name": "Replace Deadbolt", "keywords": "replace deadbolt", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 18.75}, {"name": "Replace Door Hardware", "keywords": "replace door hardware", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 22.5}, {"name": "Replace Drainpipes", "keywords": "replace drainpipes", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 43.75}, {"name": "Replace Kitchen Faucet/Knobs", "keywords": "replace kitchen faucet or knobs", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 43.75}, {"name": "Replace Laundry Room Door Hardware", "keywords": "replace laundry room door hardware", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 6.25}, {"name": "Replace Light Fixture", "keywords": "replace light fixture, light fixture replacement, new light fixture", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 31.25}, {"name": "Replace Manifold", "keywords": "replace manifold", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 750.0}, {"name": "Replace Microwave Cabinet", "keywords": "replace microwave cabinet", "trade": "Carpentry - Labor", "unit": "Each", "price": 262.5}, {"name": "Replace Sink", "keywords": "replace sink, sink replacement, new sink", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 93.75}, {"name": "Replace Sink & Plumbing", "keywords": "replace sink plumbing, sink and plumbing replacement", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 187.5}, {"name": "Replace Strainer Basket Assembly", "keywords": "replace strainer basket assembly", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 37.5}, {"name": "Replace Toilet", "keywords": "replace toilet, toilet replacement, new toilet", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 80.0}, {"name": "Replace Weatherstripping", "keywords": "replace weatherstripping", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 50.0}, {"name": "Replace/Repair AC Access Panel", "keywords": "replace or repair ac access panel", "trade": "Carpentry - Labor", "unit": "Each", "price": 81.25}, {"name": "Replace/Repair Front Door Jamb", "keywords": "replace or repair front door jamb", "trade": "Carpentry - Labor", "unit": "Each", "price": 150.0}, {"name": "Replace/Repair Interior Door Trim", "keywords": "replace or repair interior door trim", "trade": "Carpentry - Labor", "unit": "Each", "price": 93.75}, {"name": "Resurface Bathroom Counters", "keywords": "resurface bathroom counter, bathroom countertop resurface, refinish bathroom counter", "trade": "Resurfacing - Labor", "unit": "Each", "price": 87.5}, {"name": "Resurface Bathroom Sink", "keywords": "resurface bathroom sink, bathroom sink refinish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 43.75}, {"name": "Resurface Color Tile Backsplash", "keywords": "resurface color tile backsplash", "trade": "Resurfacing - Labor", "unit": "Each", "price": 175.0}, {"name": "Resurface Desk/Small Counter", "keywords": "resurface desk or small counter", "trade": "Resurfacing - Labor", "unit": "Each", "price": 50.0}, {"name": "Resurface Fireplace", "keywords": "resurface fireplace", "trade": "Resurfacing - Labor", "unit": "Each", "price": 100.0}, {"name": "Resurface Garden Tub", "keywords": "resurface garden tub", "trade": "Resurfacing - Labor", "unit": "Each", "price": 187.5}, {"name": "Resurface Kitchen Counters", "keywords": "resurface kitchen counter, kitchen countertop resurface, refinish kitchen counter", "trade": "Resurfacing - Labor", "unit": "Each", "price": 112.5}, {"name": "Resurface Kitchen Sink", "keywords": "resurface kitchen sink, kitchen sink refinish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 56.25}, {"name": "Resurface Shower Floor", "keywords": "resurface shower floor", "trade": "Resurfacing - Labor", "unit": "Each", "price": 43.75}, {"name": "Resurface Tile/Surround", "keywords": "resurface tile, tile resurface, tile refinish, reglazing tile", "trade": "Resurfacing - Labor", "unit": "Each", "price": 112.5}, {"name": "Resurface Tub", "keywords": "resurface tub, bathtub resurface, tub refinish, reglazing tub", "trade": "Resurfacing - Labor", "unit": "Each", "price": 125.0}, {"name": "Resurfacing - Bondo for Reconstruction", "keywords": "Resurfacing - Bondo for Reconstruction", "trade": "Resurfacing - Labor", "unit": "Each", "price": 250.0}, {"name": "Resurfacing - Bondo for Reconstruction - Small", "keywords": "Resurfacing - Bondo for Reconstruction - Small", "trade": "Resurfacing - Labor", "unit": "Each", "price": 75.0}, {"name": "Secure Kitchen Vent Hood", "keywords": "Secure Kitchen Vent Hood", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Small Drywall Patch", "keywords": "small drywall patch", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 32.5}, {"name": "Small Texture Repair - Up to 4x4'", "keywords": "small texture repair up to 4x4'", "trade": "Drywall/TBT - Labor", "unit": "Each", "price": 62.5}, {"name": "Stain Removal from Quartz Countertop", "keywords": "Stain Removal from Quartz Countertop", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 45.0}, {"name": "Standard Paint Removal", "keywords": "Standard Paint Removal", "trade": "Other", "unit": "Each", "price": 31.25}, {"name": "Strip Counters - Bathroom or Kitchen", "keywords": "strip counters, counter stripping, remove counter finish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 62.5}, {"name": "Strip Shower Floor", "keywords": "strip shower floor, shower floor stripping", "trade": "Resurfacing - Labor", "unit": "Each", "price": 62.5}, {"name": "Strip Sink", "keywords": "strip sink, sink stripping, remove sink finish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 36.25}, {"name": "Strip Tile/Surround", "keywords": "strip tile, tile stripping, strip surround, remove tile finish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 62.5}, {"name": "Strip Tub", "keywords": "strip tub, tub stripping, bathtub strip, remove tub finish", "trade": "Resurfacing - Labor", "unit": "Each", "price": 62.5}, {"name": "Touch Up - Bathroom Cabinets", "keywords": "Touch Up - Bathroom Cabinets", "trade": "Painting - Labor", "unit": "Each", "price": 56.25}, {"name": "Touch Up - Kitchen Cabinets", "keywords": "Touch Up - Kitchen Cabinets", "trade": "Painting - Labor", "unit": "Each", "price": 75.0}, {"name": "Touch Up - Unit", "keywords": "Touch Up - Unit", "trade": "Painting - Labor", "unit": "Each", "price": 106.25}, {"name": "Trash Out - Heavy", "keywords": "Trash Out - Heavy", "trade": "Trash Out - Labor", "unit": "Each", "price": 375.0}, {"name": "Trash Out - Major", "keywords": "Trash Out - Major", "trade": "Trash Out - Labor", "unit": "Each", "price": 437.5}, {"name": "Trash Out - Minor", "keywords": "Trash Out - Minor", "trade": "Trash Out - Labor", "unit": "Each", "price": 125.0}, {"name": "Trash Out - Standard", "keywords": "Trash Out - Standard", "trade": "Trash Out - Labor", "unit": "Each", "price": 312.5}, {"name": "Trim Out Front Exterior Door", "keywords": "Trim Out Front Exterior Door", "trade": "Carpentry - Labor", "unit": "Each", "price": 68.75}, {"name": "Trip Charge - Unable to Complete Work As Assigned", "keywords": "Trip Charge - Unable to Complete Work As Assigned", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 75.0}, {"name": "Unit Scope Scan", "keywords": "Unit Scope Scan", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 25.0}, {"name": "Wallpaper Removal", "keywords": "Wallpaper Removal", "trade": "Miscellaneous - Labor", "unit": "Each", "price": 104.5296167247387}, {"name": "Wax Plank", "keywords": "Wax Plank", "trade": "Other", "unit": "Square Feet", "price": 0.2444444444444444}];
+        
+        let estimateItems = [];
+        let pendingService = null;
+        let recognition = null;
+        let photos = [];
+
+        const searchInput = document.getElementById('searchInput');
+        const suggestionsDiv = document.getElementById('suggestions');
+        const photoUploadArea = document.getElementById('photoUploadArea');
+
+        // Photo drag & drop
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            photoUploadArea.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            photoUploadArea.addEventListener(eventName, () => {
+                photoUploadArea.classList.add('dragover');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            photoUploadArea.addEventListener(eventName, () => {
+                photoUploadArea.classList.remove('dragover');
+            });
+        });
+
+        photoUploadArea.addEventListener('drop', function(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleFiles(files);
+        });
+
+        function handleFiles(files) {
+            [...files].forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        photos.push({
+                            data: e.target.result,
+                            name: file.name,
+                            type: file.type
+                        });
+                        updatePhotoDisplay();
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        function updatePhotoDisplay() {
+            const grid = document.getElementById('photoGrid');
+            document.getElementById('photoCount').textContent = photos.length + ' photo' + (photos.length !== 1 ? 's' : '');
+            
+            grid.innerHTML = photos.map((photo, i) => `
+                <div class="photo-item">
+                    <img src="${photo.data}" alt="Photo ${i + 1}">
+                    <button class="photo-remove" onclick="removePhoto(${i})">×</button>
+                </div>
+            `).join('');
+        }
+
+        function removePhoto(index) {
+            photos.splice(index, 1);
+            updatePhotoDisplay();
+        }
+
+        // Autocomplete
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim().toLowerCase();
+            
+            if (query.length < 2) {
+                suggestionsDiv.classList.remove('active');
+                return;
+            }
+
+            const matches = [];
+            CATALOG.forEach(service => {
+                const searchText = (service.name + ' ' + service.keywords).toLowerCase();
+                const words = query.split(' ');
+                let score = 0;
+                
+                words.forEach(word => {
+                    if (word.length > 1 && searchText.includes(word)) {
+                        score++;
+                    }
+                });
+                
+                if (score > 0) {
+                    matches.push({service, score});
+                }
+            });
+
+            matches.sort((a, b) => b.score - a.score);
+            displaySuggestions(matches.slice(0, 5));
+        });
+
+        function displaySuggestions(matches) {
+            if (matches.length === 0) {
+                suggestionsDiv.classList.remove('active');
+                return;
+            }
+
+            suggestionsDiv.innerHTML = matches.map(m => `
+                <div class="suggestion-item" onclick='selectService(${JSON.stringify(m.service)})'>
+                    <span class="suggestion-name">${m.service.name}</span>
+                    <span class="suggestion-price">$${m.service.price}</span>
+                </div>
+            `).join('');
+            
+            suggestionsDiv.classList.add('active');
+        }
+
+        function selectService(service) {
+            suggestionsDiv.classList.remove('active');
+            searchInput.value = '';
+            
+            if (needsQuantity(service)) {
+                pendingService = service;
+                showQuantitySelector();
+            } else {
+                addToEstimate(service, 1);
+            }
+        }
+
+        function needsQuantity(service) {
+            const multiQtyServices = ['drywall', 'smoke detector', 'door knob', 'nail hole', 'blind'];
+            return multiQtyServices.some(term => service.name.toLowerCase().includes(term));
+        }
+
+        function showQuantitySelector() {
+            document.getElementById('qtySelector').style.display = 'block';
+            document.getElementById('qtySelector').scrollIntoView({behavior: 'smooth'});
+        }
+
+        function selectQty(qty) {
+            if (pendingService) {
+                addToEstimate(pendingService, qty);
+                pendingService = null;
+                document.getElementById('qtySelector').style.display = 'none';
+            }
+        }
+
+        function showCustomQty() {
+            const qty = prompt('Enter quantity:');
+            if (qty && !isNaN(qty)) {
+                selectQty(parseInt(qty));
+            }
+        }
+
+        function addToEstimate(service, quantity) {
+            const sqft = parseInt(document.getElementById('sqft').value) || 800;
+            
+            let finalQty = quantity;
+            if (service.unit && service.unit.toLowerCase().includes('feet')) {
+                finalQty = sqft;
+            }
+            
+            estimateItems.push({
+                name: service.name,
+                trade: service.trade,
+                quantity: finalQty,
+                unitPrice: service.price,
+                total: finalQty * service.price,
+                unit: service.unit
+            });
+            
+            updateDisplay();
+        }
+
+        function removeItem(index) {
+            estimateItems.splice(index, 1);
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const container = document.getElementById('estimateItems');
+            
+            if (estimateItems.length === 0) {
+                container.innerHTML = '<div class="empty-state">Start typing to add services...</div>';
+                document.getElementById('totalAmount').textContent = '$0.00';
+                return;
+            }
+
+            let total = 0;
+            container.innerHTML = estimateItems.map((item, i) => {
+                total += item.total;
+                return `
+                    <div class="estimate-item">
+                        <div class="item-info">
+                            <div class="item-name">${i + 1}. ${item.name}</div>
+                            <div class="item-details">
+                                Qty: ${item.quantity} ${item.unit} × $${item.unitPrice.toFixed(2)}
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <div class="item-price">$${item.total.toFixed(2)}</div>
+                            <button class="item-remove" onclick="removeItem(${i})">×</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('totalAmount').textContent = '$' + total.toFixed(2);
+        }
+
+        function toggleVoice() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('Voice input not supported in your browser.');
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!recognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    searchInput.value = transcript;
+                    searchInput.dispatchEvent(new Event('input'));
+                };
+                
+                recognition.onend = function() {
+                    document.getElementById('voiceBtn').classList.remove('recording');
+                    document.getElementById('voiceIcon').textContent = '🎤';
+                    document.getElementById('voiceText').textContent = 'Voice Input';
+                };
+            }
+            
+            const btn = document.getElementById('voiceBtn');
+            if (btn.classList.contains('recording')) {
+                recognition.stop();
+            } else {
+                recognition.start();
+                btn.classList.add('recording');
+                document.getElementById('voiceIcon').textContent = '🔴';
+                document.getElementById('voiceText').textContent = 'Listening...';
+            }
+        }
+
+        function downloadAll() {
+            const prop = document.getElementById('propertyName').value || 'Property';
+            const unit = document.getElementById('unitNumber').value || 'Unit';
+            const sqft = document.getElementById('sqft').value || 'N/A';
+            
+            // Create estimate text
+            let estimateText = 'MAKE READY CENTRAL - ESTIMATE\n';
+            estimateText += '='.repeat(60) + '\n\n';
+            estimateText += 'Property: ' + prop + '\n';
+            estimateText += 'Unit: ' + unit + '\n';
+            estimateText += 'Square Footage: ' + sqft + '\n';
+            estimateText += 'Date: ' + new Date().toLocaleDateString() + '\n';
+            estimateText += 'Photos: ' + photos.length + '\n\n';
+            estimateText += 'LINE ITEMS:\n' + '-'.repeat(60) + '\n';
+            
+            estimateItems.forEach((item, i) => {
+                estimateText += '\n' + (i + 1) + '. ' + item.name + '\n';
+                estimateText += '   Qty: ' + item.quantity + ' ' + item.unit + ' @ $' + item.unitPrice.toFixed(2) + ' = $' + item.total.toFixed(2) + '\n';
+            });
+            
+            estimateText += '\n' + '='.repeat(60) + '\n';
+            estimateText += 'TOTAL: ' + document.getElementById('totalAmount').textContent + '\n';
+            estimateText += '='.repeat(60);
+            
+            // Download estimate as text file
+            const blob = new Blob([estimateText], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `MRC_Estimate_${unit.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            // Download each photo
+            photos.forEach((photo, i) => {
+                const a = document.createElement('a');
+                a.href = photo.data;
+                a.download = `${unit}_Photo_${i + 1}.jpg`;
+                a.click();
+            });
+            
+            alert(`✅ Downloaded:\n- Estimate text file\n- ${photos.length} photo(s)`);
+        }
+
+        function copyEstimate() {
+            const prop = document.getElementById('propertyName').value;
+            const unit = document.getElementById('unitNumber').value;
+            const sqft = document.getElementById('sqft').value;
+            
+            let text = 'MAKE READY CENTRAL - ESTIMATE\n\n';
+            text += 'Property: ' + prop + '\n';
+            text += 'Unit: ' + unit + '\n';
+            text += 'Square Footage: ' + sqft + '\n';
+            text += 'Date: ' + new Date().toLocaleDateString() + '\n\n';
+            text += 'LINE ITEMS:\n' + '='.repeat(60) + '\n\n';
+            
+            estimateItems.forEach((item, i) => {
+                text += (i + 1) + '. ' + item.name + '\n';
+                text += '   Qty: ' + item.quantity + ' ' + item.unit + ' × $' + item.unitPrice.toFixed(2) + ' = $' + item.total.toFixed(2) + '\n\n';
+            });
+            
+            text += '='.repeat(60) + '\nTOTAL: ' + document.getElementById('totalAmount').textContent;
+            text += '\n\nPhotos: ' + photos.length + ' attached';
+            
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ Estimate copied to clipboard!');
+            }).catch(() => {
+                alert('✅ Estimate ready!');
+            });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !suggestionsDiv.contains(e.target)) {
+                suggestionsDiv.classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>
